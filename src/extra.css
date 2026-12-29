@@ -1,0 +1,72 @@
+
+  /* bottom tab bar */
+  .wrap { padding-bottom: calc(env(safe-area-inset-bottom) + 96px); }
+  .tabbar {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; display: flex; justify-content: center; gap: 4px;
+    padding: 6px 8px calc(env(safe-area-inset-bottom) + 6px);
+    background: rgba(6, 18, 36, 0.78); backdrop-filter: blur(20px) saturate(160%); -webkit-backdrop-filter: blur(20px) saturate(160%);
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+  }
+  .tabbar button {
+    flex: 1; max-width: 150px; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 4px 0;
+    background: none; border: 0; color: var(--faint); font-size: 10.5px; font-weight: 600; cursor: pointer; transition: color .2s;
+  }
+  .tabbar button.on { color: var(--accent); }
+  .tabbar button:active svg { transform: scale(.9); }
+  .tabbar svg { transition: transform .15s; }
+  .sect { font-size: 13px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; margin: 10px 4px 2px; }
+  .placet .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 7px; vertical-align: 1px; }
+
+  /* all tides list */
+  .tide .evs { flex: 1; display: flex; flex-wrap: wrap; gap: 6px 10px; min-width: 0; }
+  .ev { font-size: 12.5px; color: var(--muted); white-space: nowrap; }
+  .ev i { font-style: normal; font-size: 9px; margin-right: 3px; }
+  .ev.hi i { color: var(--accent); }
+  .ev.lo i { color: var(--falling); }
+  .ev b { color: var(--text); font-weight: 600; margin-left: 2px; }
+  .ev.minus b { color: var(--normal); }
+
+  /* season totals bars */
+  .bars { display: flex; align-items: flex-end; gap: 6px; height: 140px; padding-top: 18px; }
+  .bar { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; min-width: 0; }
+  .bar .bf { width: 100%; border-radius: 5px 5px 2px 2px; background: rgba(84, 219, 224, .28); transition: height .4s ease; }
+  .bar.cur .bf { background: var(--accent); }
+  .bar .bv { font-size: 9px; color: var(--muted); margin-bottom: 3px; white-space: nowrap; }
+  .bar.cur .bv { color: var(--text); font-weight: 600; }
+  .bar .by { font-size: 10px; color: var(--muted); margin-top: 4px; }
+
+  /* top section menu: wide screens and preview panes */
+  .topnav { display: none; gap: 4px; padding: 4px; margin: 4px 0 10px; border-radius: 14px; background: rgba(118, 118, 128, 0.2); }
+  .topnav button {
+    flex: 1; display: flex; align-items: center; justify-content: center; gap: 7px; padding: 9px 6px; border: 0; border-radius: 10px;
+    background: none; color: var(--muted); font-size: 14px; font-weight: 600; cursor: pointer; transition: background .2s, color .2s;
+  }
+  .topnav button svg { width: 19px; height: 19px; }
+  .topnav button.on { background: rgba(255, 255, 255, 0.14); color: var(--accent); }
+  @media (min-width: 760px) { .topnav { display: flex; } .tabbar { display: none; } .wrap { padding-bottom: 40px; } }
+  html.embedded .topnav { display: flex; }
+  html.embedded .tabbar { display: none; }
+  html.embedded .wrap { padding-bottom: 40px; }
+  @media (max-width: 420px) { .topnav button span { font-size: 12px; } .topnav button { gap: 4px; } }
+
+  /* ODFW reports */
+  .repmeta { font-size: 12px; color: var(--muted); margin: -4px 4px 12px; }
+  details.rep { padding: 0; margin-bottom: 10px; overflow: hidden; }
+  details.rep summary { list-style: none; display: flex; align-items: center; gap: 10px; padding: 14px 16px; cursor: pointer; }
+  details.rep summary::-webkit-details-marker { display: none; }
+  .rz { flex: 1; min-width: 0; }
+  .rzn { font-size: 17px; font-weight: 600; }
+  .rzs { font-size: 12.5px; color: var(--muted); margin-top: 3px; line-height: 1.4; }
+  .chev.rot { transition: transform .2s; font-size: 18px; }
+  details[open] .chev.rot { transform: rotate(90deg); }
+  .rbody { padding: 0 16px 6px; font-size: 14.5px; line-height: 1.55; color: rgba(238,246,250,.9); border-top: 1px solid var(--stroke); }
+  .rbody h3 { font-size: 15px; margin: 16px 0 6px; color: var(--accent); }
+  .rbody p { margin: 10px 0; }
+  .rbody ul { margin: 8px 0; padding-left: 20px; }
+  .rbody li { margin: 5px 0; }
+  .rbody a, .rlink { color: var(--accent); }
+  .rbody table { border-collapse: collapse; font-size: 13px; display: block; overflow-x: auto; }
+  .rbody td, .rbody th { border: 1px solid var(--stroke); padding: 4px 6px; }
+  .rregs { border-top: 1px dashed var(--stroke); margin-top: 10px; }
+  .rlink { display: block; padding: 10px 16px 14px; font-size: 13px; font-weight: 600; text-decoration: none; }
+  .tabbar button span { font-size: 10px; }

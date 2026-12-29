@@ -1,0 +1,37 @@
+
+  /* razor clams */
+  .eyebrow { font-size: 12px; font-weight: 600; letter-spacing: .6px; text-transform: uppercase; color: var(--accent); }
+  .hero h2 { margin: 4px 0 2px; font-size: 24px; }
+  .hero .sub { font-size: 12px; color: var(--muted); }
+  .hero .next { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin-top: 14px; flex-wrap: wrap; }
+  .hero .next .h { font-size: 48px; font-weight: 600; line-height: 1; }
+  .hero .next .h small { font-size: 18px; color: var(--muted); font-weight: 500; margin-left: 4px; }
+  .hero .next .w { text-align: left; font-size: 14px; color: var(--muted); line-height: 1.5; }
+  .hero .next .w b { color: var(--text); font-weight: 600; }
+  .banner { border-radius: 16px; padding: 12px 14px; margin-bottom: 12px; font-size: 13px; line-height: 1.5; display: flex; gap: 10px; }
+  .banner.warn { background: rgba(255, 168, 82, .12); border: 1px solid rgba(255, 168, 82, .28); }
+  .banner.stop { background: rgba(255, 77, 77, .14); border: 1px solid rgba(255, 77, 77, .35); }
+  .banner a { color: var(--accent); }
+  .banner .ic { font-size: 16px; line-height: 1.3; }
+  .daycard h3 { margin: 0; font-size: 17px; }
+  .daycard .dsub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .tidebox { height: 170px; margin-top: 10px; }
+  .tidebox svg { width: 100%; height: 100%; overflow: visible; }
+  .tide { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 16px; background: var(--card);
+    border: 1px solid var(--stroke); cursor: pointer; transition: background .2s, transform .15s; }
+  .tide:hover { background: rgba(255,255,255,.09); }
+  .tide:active { transform: scale(.98); }
+  .tide.on { border-color: rgba(84,219,224,.6); background: rgba(84,219,224,.10); }
+  .tide .dt { width: 52px; text-align: center; flex: none; }
+  .tide .dt .wd { font-size: 11px; color: var(--muted); text-transform: uppercase; font-weight: 600; }
+  .tide .dt .dn { font-size: 22px; font-weight: 600; line-height: 1.1; }
+  .tide .dt .mo { font-size: 11px; color: var(--muted); }
+  .tide .mid { flex: 1; min-width: 0; }
+  .tide .mid .tm { font-size: 16px; font-weight: 600; }
+  .tide .mid .win { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .tide .ht { text-align: right; }
+  .tide .ht b { font-size: 20px; font-weight: 600; }
+  .tide .ht span { font-size: 12px; color: var(--muted); }
+  .tag { display: inline-block; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; margin-top: 4px; }
+  .regs { font-size: 12px; color: var(--muted); line-height: 1.6; text-align: center; margin-top: 14px; }
+  .regs a { color: var(--accent); }
