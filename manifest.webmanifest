@@ -1,0 +1,13 @@
+{
+  "name": "River Levels",
+  "short_name": "Rivers",
+  "description": "Oregon and Washington river levels, Seaside razor clam tides, Alaska fish counts and ODFW reports.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#050f24",
+  "theme_color": "#050f24",
+  "icons": [
+    { "src": "icon.png", "sizes": "1024x1024", "type": "image/png", "purpose": "any" }
+  ]
+}
