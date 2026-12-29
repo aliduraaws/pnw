@@ -1,0 +1,783 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#050f24">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>River Levels</title>
+<style>
+  :root {
+    --accent: #54dbe0;
+    --forecast: #ffa852;
+    --text: #eef6fa;
+    --muted: rgba(235, 245, 250, 0.58);
+    --faint: rgba(235, 245, 250, 0.32);
+    --card: rgba(255, 255, 255, 0.06);
+    --stroke: rgba(255, 255, 255, 0.08);
+    --normal: #4dd98c; --action: #ffd140; --minor: #ff8c33; --moderate: #ff4d4d; --major: #cc66ff;
+    --rising: #ffa64d; --falling: #73bfff;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; min-height: 100%; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+    color: var(--text);
+    background: linear-gradient(180deg, #050f24 0%, #08213b 50%, #053645 100%) fixed;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 720px; margin: 0 auto; padding: calc(env(safe-area-inset-top) + 12px) 16px 40px; }
+  .rounded { font-family: ui-rounded, "SF Pro Rounded", -apple-system, system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+  h1 { font-size: 34px; font-weight: 700; margin: 8px 4px 14px; letter-spacing: 0.2px; }
+
+  .search {
+    display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 12px;
+    background: rgba(118, 118, 128, 0.24); margin-bottom: 12px;
+  }
+  .search svg { flex: none; opacity: .6; }
+  .search input { flex: 1; border: 0; outline: 0; background: transparent; color: var(--text); font-size: 17px; }
+  .search input::placeholder { color: var(--muted); }
+
+  .seg { display: flex; padding: 2px; border-radius: 10px; background: rgba(118, 118, 128, 0.24); margin-bottom: 14px; }
+  .seg button {
+    flex: 1; border: 0; background: transparent; color: var(--text); font-size: 14px; font-weight: 500;
+    padding: 7px 6px; border-radius: 8px; cursor: pointer; transition: background .2s;
+  }
+  .seg button.on { background: rgba(255, 255, 255, 0.16); box-shadow: 0 2px 8px rgba(0,0,0,.25); font-weight: 600; }
+  .seg.small button { font-size: 13px; padding: 5px 8px; }
+
+  .list { display: flex; flex-direction: column; gap: 10px; }
+  .row {
+    display: flex; align-items: center; gap: 14px; padding: 14px; border-radius: 18px;
+    background: var(--card); border: 1px solid var(--stroke); color: inherit; text-decoration: none;
+    cursor: pointer; transition: transform .15s ease, opacity .15s ease, background .2s;
+  }
+  .row:hover { background: rgba(255, 255, 255, 0.09); }
+  .row:active { transform: scale(.98); opacity: .85; }
+  .stripe { width: 4px; height: 38px; border-radius: 4px; flex: none; }
+  .names { flex: 1; min-width: 0; }
+  .river { font-size: 17px; font-weight: 600; display: flex; align-items: center; gap: 6px; }
+  .place { font-size: 15px; color: var(--muted); margin-top: 2px; }
+  .star-inline { color: #ffd60a; font-size: 11px; }
+  .val { text-align: right; }
+  .val .main { display: flex; align-items: baseline; justify-content: flex-end; gap: 4px; }
+  .val .num { font-size: 21px; font-weight: 600; }
+  .val .unit, .val .sub { font-size: 12px; color: var(--muted); }
+  .val .sub { margin-top: 2px; }
+  .val .stale { color: #ff9f0a; font-size: 11px; }
+  .chev { color: var(--faint); font-size: 14px; font-weight: 600; }
+  .arrow { font-size: 13px; font-weight: 800; }
+  .open { color: var(--accent); font-weight: 500; font-size: 15px; }
+  .spinner {
+    width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--faint); border-top-color: var(--text);
+    animation: spin .8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 18px; line-height: 1.6; }
+  .footer button { background: none; border: 0; color: var(--accent); font-size: 12px; cursor: pointer; }
+  .empty { text-align: center; padding: 48px 16px; color: var(--muted); }
+  .empty .big { font-size: 34px; color: var(--accent); }
+  .empty h3 { color: var(--text); margin: 8px 0 6px; font-size: 17px; }
+
+  /* detail */
+  .nav { display: flex; align-items: center; justify-content: space-between; height: 44px; margin-bottom: 6px; }
+  .nav a, .nav button { color: var(--accent); background: none; border: 0; font-size: 17px; text-decoration: none; cursor: pointer; display: flex; align-items: center; gap: 4px; padding: 0; }
+  .nav .title { font-weight: 600; font-size: 17px; color: var(--text); }
+  .nav .fav { color: #ffd60a; font-size: 22px; transition: transform .2s; }
+  .nav .fav.pop { transform: scale(1.3); }
+  .hdr { padding: 0 4px; margin-bottom: 16px; }
+  .hdr .placet { font-size: 15px; font-weight: 500; color: var(--muted); }
+  .hdr .bigrow { display: flex; align-items: baseline; gap: 6px; margin: 4px 0 6px; }
+  .hdr .bignum { font-size: 60px; font-weight: 600; line-height: 1.05; }
+  .hdr .bigunit { font-size: 20px; color: var(--muted); font-weight: 500; }
+  .hdr .meta { display: flex; align-items: center; gap: 10px; min-height: 26px; font-size: 12px; font-weight: 600; }
+  .hdr .meta .ago { margin-left: auto; color: var(--muted); font-weight: 400; }
+  .pill { padding: 5px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+  .card { background: var(--card); border: 1px solid var(--stroke); border-radius: 20px; padding: 16px; margin-bottom: 16px; }
+  .chartbox { height: 250px; position: relative; display: flex; align-items: center; justify-content: center; margin: 14px 0; touch-action: pan-y; }
+  .chartbox svg { width: 100%; height: 100%; overflow: visible; }
+  .chartfoot { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+  .legend { display: flex; gap: 12px; font-size: 11px; color: var(--muted); }
+  .legend i { display: inline-block; width: 14px; height: 0; border-top: 2px solid; vertical-align: middle; margin-right: 5px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px; }
+  .tile { background: var(--card); border: 1px solid var(--stroke); border-radius: 20px; padding: 14px; }
+  .tile .t { font-size: 12px; font-weight: 500; }
+  .tile .v { display: flex; align-items: baseline; gap: 4px; margin: 8px 0 6px; }
+  .tile .v b { font-size: 24px; font-weight: 600; }
+  .tile .v span, .tile .c { font-size: 11px; color: var(--muted); }
+  .tile .c { min-height: 14px; }
+  .flood h3 { margin: 0 0 12px; font-size: 17px; }
+  .frow { display: flex; align-items: center; gap: 8px; padding: 6px 0; font-size: 15px; }
+  .frow .dot { width: 8px; height: 8px; border-radius: 50%; }
+  .frow .gap { margin-left: auto; font-size: 12px; color: var(--muted); }
+  .frow .fv { min-width: 70px; text-align: right; font-weight: 600; }
+  .src { display: flex; align-items: center; justify-content: space-between; text-decoration: none; color: inherit; }
+  .src .n { font-size: 15px; font-weight: 500; }
+  .src .s { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .src .go { color: var(--accent); font-weight: 600; }
+  .err { text-align: center; color: var(--muted); font-size: 15px; }
+  .err button { margin-top: 10px; background: rgba(255,255,255,.12); color: var(--accent); border: 0; padding: 8px 14px; border-radius: 10px; font-size: 15px; cursor: pointer; }
+  .fade { animation: fade .25s ease; }
+  @keyframes fade { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+  /* razor clams */
+  .eyebrow { font-size: 12px; font-weight: 600; letter-spacing: .6px; text-transform: uppercase; color: var(--accent); }
+  .hero h2 { margin: 4px 0 2px; font-size: 24px; }
+  .hero .sub { font-size: 12px; color: var(--muted); }
+  .hero .next { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin-top: 14px; flex-wrap: wrap; }
+  .hero .next .h { font-size: 48px; font-weight: 600; line-height: 1; }
+  .hero .next .h small { font-size: 18px; color: var(--muted); font-weight: 500; margin-left: 4px; }
+  .hero .next .w { text-align: left; font-size: 14px; color: var(--muted); line-height: 1.5; }
+  .hero .next .w b { color: var(--text); font-weight: 600; }
+  .banner { border-radius: 16px; padding: 12px 14px; margin-bottom: 12px; font-size: 13px; line-height: 1.5; display: flex; gap: 10px; }
+  .banner.warn { background: rgba(255, 168, 82, .12); border: 1px solid rgba(255, 168, 82, .28); }
+  .banner.stop { background: rgba(255, 77, 77, .14); border: 1px solid rgba(255, 77, 77, .35); }
+  .banner a { color: var(--accent); }
+  .banner .ic { font-size: 16px; line-height: 1.3; }
+  .daycard h3 { margin: 0; font-size: 17px; }
+  .daycard .dsub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .tidebox { height: 170px; margin-top: 10px; }
+  .tidebox svg { width: 100%; height: 100%; overflow: visible; }
+  .tide { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 16px; background: var(--card);
+    border: 1px solid var(--stroke); cursor: pointer; transition: background .2s, transform .15s; }
+  .tide:hover { background: rgba(255,255,255,.09); }
+  .tide:active { transform: scale(.98); }
+  .tide.on { border-color: rgba(84,219,224,.6); background: rgba(84,219,224,.10); }
+  .tide .dt { width: 52px; text-align: center; flex: none; }
+  .tide .dt .wd { font-size: 11px; color: var(--muted); text-transform: uppercase; font-weight: 600; }
+  .tide .dt .dn { font-size: 22px; font-weight: 600; line-height: 1.1; }
+  .tide .dt .mo { font-size: 11px; color: var(--muted); }
+  .tide .mid { flex: 1; min-width: 0; }
+  .tide .mid .tm { font-size: 16px; font-weight: 600; }
+  .tide .mid .win { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .tide .ht { text-align: right; }
+  .tide .ht b { font-size: 20px; font-weight: 600; }
+  .tide .ht span { font-size: 12px; color: var(--muted); }
+  .tag { display: inline-block; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; margin-top: 4px; }
+  .regs { font-size: 12px; color: var(--muted); line-height: 1.6; text-align: center; margin-top: 14px; }
+  .regs a { color: var(--accent); }
+  text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+</style>
+</head>
+<body>
+<div class="wrap" id="app"></div>
+
+<script>
+"use strict";
+
+// ---------- Gauges (from The Guide's Forecast OR and WA river level pages) ----------
+const KALAMA = "https://www.licor.cloud/dashboards/public/4c98589d-ef81-4d4f-9573-bc6062d4aae0/true";
+const G = (river, place, state, kind, ref) => ({ river, place, state, kind, ref, id: kind + "-" + (kind === "link" ? river : ref) });
+const GAUGES = [
+  G("Alsea River","near Tidewater","OR","nwps","TIDO3"), G("Chetco River","near Brookings","OR","nwps","CHTO3"),
+  G("Clackamas River","near Estacada","OR","nwps","ESTO3"), G("Columbia River","at Bonneville Dam","OR","nwps","BONO3"),
+  G("Coquille River","at Coquille","OR","nwps","COQO3"), G("Coquille River","at Myrtle Point","OR","nwps","MYPO3"),
+  G("Coquille River","at Powers","OR","nwps","POWO3"), G("Cow Creek","near Riddle","OR","usgs","14310000"),
+  G("Crooked River","near Prineville","OR","nwps","PRVO3"), G("Deschutes River","below Bend","OR","nwps","DEBO3"),
+  G("Elk Creek","near Trail","OR","nwps","ELKO3"), G("Elk Creek","near Drain","OR","nwps","ECDO3"),
+  G("Grande Ronde River","at Troy","OR","nwps","TRYO3"), G("Hood River","at Tucker Bridge","OR","usgs","14120000"),
+  G("Illinois River","near Kerby","OR","nwps","KRBO3"), G("John Day River","at Service Creek","OR","nwps","SERO3"),
+  G("McKenzie River","below Leaburg Dam","OR","nwps","MKLO3"), G("Molalla River","near Canby","OR","nwps","CANO3"),
+  G("Nehalem River","near Foss","OR","nwps","FSSO3"), G("Nestucca River","near Beaver","OR","nwps","BEAO3"),
+  G("Owyhee River","at Rome","OR","nwps","ROMO3"), G("Pudding River","at Aurora","OR","usgs","14202000"),
+  G("Rogue River","near Agness","OR","nwps","AGNO3"), G("Rogue River","near Eagle Point","OR","nwps","EGLO3"),
+  G("Rogue River","at Grants Pass","OR","usgs","14361500"), G("Salmon River","at Rose Lodge","OR","nwps","SRRO3"),
+  G("Sandy River","near Bull Run","OR","nwps","SNDO3"), G("N Santiam River","at Jefferson","OR","nwps","JFFO3"),
+  G("N Santiam River","at Mehama","OR","nwps","MEHO3"), G("S Santiam River","at Waterloo","OR","nwps","WTLO3"),
+  G("Siletz River","at Siletz","OR","nwps","SILO3"), G("Siuslaw River","near Mapleton","OR","nwps","MPLO3"),
+  G("Steamboat Creek","near Glide","OR","usgs","14316700"), G("Trask River","near Tillamook","OR","nwps","TRAO3"),
+  G("Tualatin River","at West Linn","OR","nwps","WSLO3"), G("Umatilla River","at Pendleton","OR","nwps","PDTO3"),
+  G("Umpqua River","near Elkton","OR","nwps","EKTO3"), G("N Umpqua River","at Winchester","OR","nwps","WNRO3"),
+  G("S Umpqua River","at Tiller","OR","nwps","TILO3"), G("S Umpqua River","near Winston","OR","nwps","WSNO3"),
+  G("Willamette River","near Dexter (Middle Fork)","OR","usgs","14150000"), G("Willamette River","at Portland","OR","nwps","PRTO3"),
+  G("Willamette River","at Oregon City","OR","nwps","OCUO3"), G("Willamette River","at Salem","OR","nwps","SLMO3"),
+  G("Williamson River","below Sprague River","OR","usgs","11502500"), G("Wilson River","near Tillamook","OR","nwps","TLMO3"),
+  G("Yachats River","near Yachats","OR","nwps","YRYO3"),
+  G("Cowlitz River","at Castle Rock","WA","nwps","CASW1"), G("Cowlitz River","at Kelso","WA","nwps","KELW1"),
+  G("Cowlitz River","below Mayfield Dam","WA","nwps","MAYW1"), G("Grays River","near Rosburg","WA","nwps","GRRW1"),
+  G("Kalama River","LI-COR dashboard","WA","link",KALAMA), G("Lewis River","near Cougar","WA","nwps","LRCW1"),
+  G("Naselle River","near Naselle","WA","usgs","12010000"), G("Toutle River","at Tower Road","WA","usgs","14242580"),
+  G("Washougal River","at Washougal","WA","nwps","WASW1"),
+];
+const byId = Object.fromEntries(GAUGES.map(g => [g.id, g]));
+
+// ---------- Helpers ----------
+const CAT = {
+  no_flooding: ["Normal", "var(--normal)"], action: ["Action stage", "var(--action)"], minor: ["Minor flooding", "var(--minor)"],
+  moderate: ["Moderate flooding", "var(--moderate)"], major: ["Major flooding", "var(--major)"],
+};
+const CATHEX = { action: "#ffd140", minor: "#ff8c33", moderate: "#ff4d4d", major: "#cc66ff" };
+const TREND = { rising: ["↗", "Rising", "var(--rising)"], falling: ["↘", "Falling", "var(--falling)"], steady: ["→", "Steady", "var(--muted)"], unknown: ["–", "No trend", "var(--muted)"] };
+const fmtStage = v => v == null ? "–" : v.toFixed(2);
+const fmtFlow = v => v == null ? "–" : Math.round(v).toLocaleString();
+const fmt = (m, v) => m === "stage" ? fmtStage(v) : fmtFlow(v);
+const unit = m => m === "stage" ? "ft" : "cfs";
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+function ago(d) {
+  if (!d) return "";
+  const s = Math.max(0, (Date.now() - d) / 1000);
+  if (s < 60) return "just now";
+  if (s < 3600) return Math.round(s / 60) + " min ago";
+  if (s < 86400) return Math.round(s / 3600) + " hr ago";
+  return Math.round(s / 86400) + " days ago";
+}
+function trendOf(a, b, fa, fb, th = 0.15) {
+  if (a != null && b != null) { const d = b - a; return d > th ? "rising" : d < -th ? "falling" : "steady"; }
+  if (fa != null && fb != null && fa > 0) { const r = (fb - fa) / fa; return r > 0.05 ? "rising" : r < -0.05 ? "falling" : "steady"; }
+  return "unknown";
+}
+function split(p, pu, s, su) {
+  const out = { stage: null, flow: null };
+  [[p, pu], [s, su]].forEach(([v, u]) => {
+    if (v == null || v <= -900) return;
+    u = (u || "").toLowerCase();
+    if (u === "ft") out.stage = v; else if (u === "kcfs") out.flow = v * 1000; else if (u === "cfs") out.flow = v;
+  });
+  return out;
+}
+async function getJSON(url) {
+  const r = await fetch(url, { headers: { Accept: "application/json" } });
+  if (!r.ok) throw new Error("The gauge server returned an error (" + r.status + ").");
+  return r.json();
+}
+const NWPS = "https://api.water.noaa.gov/nwps/v1/gauges/";
+
+// ---------- Data ----------
+async function nwpsSnapshot(lid) {
+  const g = await getJSON(NWPS + lid);
+  const o = g.status?.observed || {}, f = g.status?.forecast || {};
+  const now = split(o.primary, o.primaryUnit, o.secondary, o.secondaryUnit);
+  const nx = split(f.primary, f.primaryUnit, f.secondary, f.secondaryUnit);
+  if (now.stage == null && now.flow == null) throw new Error("no data");
+  return { ...now, at: o.validTime ? Date.parse(o.validTime) : null, cat: o.floodCategory, trend: trendOf(now.stage, nx.stage, now.flow, nx.flow) };
+}
+async function usgsPoints(sites, period) {
+  const u = "https://waterservices.usgs.gov/nwis/iv/?format=json&parameterCd=00060,00065&sites=" + sites.join(",") + "&period=" + period;
+  const j = await getJSON(u);
+  const map = {};
+  for (const ts of j.value.timeSeries) {
+    const site = ts.sourceInfo.siteCode[0].value, code = ts.variable.variableCode[0].value;
+    const vals = (ts.values.find(v => v.value.length) || { value: [] }).value;
+    const m = (map[site] ||= new Map());
+    for (const r of vals) {
+      const t = Date.parse(r.dateTime), v = parseFloat(r.value);
+      if (isNaN(t) || isNaN(v) || v <= -999) continue;
+      const p = m.get(t) || { t, stage: null, flow: null };
+      if (code === "00065") p.stage = v; else p.flow = v;
+      m.set(t, p);
+    }
+  }
+  const out = {};
+  for (const [site, m] of Object.entries(map)) out[site] = [...m.values()].sort((a, b) => a.t - b.t);
+  return out;
+}
+async function usgsSnapshots(sites) {
+  const all = await usgsPoints(sites, "PT6H");
+  const out = {};
+  for (const [site, pts] of Object.entries(all)) {
+    const ls = pts.findLast(p => p.stage != null), lf = pts.findLast(p => p.flow != null);
+    const fs = pts.find(p => p.stage != null), ff = pts.find(p => p.flow != null);
+    if (!ls && !lf) continue;
+    out[site] = { stage: ls?.stage ?? null, flow: lf?.flow ?? null, at: Math.max(ls?.t || 0, lf?.t || 0), cat: null,
+      trend: trendOf(fs?.stage, ls?.stage, ff?.flow, lf?.flow, 0.05) };
+  }
+  return out;
+}
+async function loadSeries(g) {
+  if (g.kind === "usgs") {
+    const pts = (await usgsPoints([g.ref], "P30D"))[g.ref] || [];
+    if (!pts.length) throw new Error("This gauge is not reporting right now.");
+    return { observed: pts, forecast: [], flood: [] };
+  }
+  const [meta, sf] = await Promise.all([getJSON(NWPS + g.ref).catch(() => null), getJSON(NWPS + g.ref + "/stageflow")]);
+  const conv = b => (b?.data || []).map(d => ({ t: Date.parse(d.validTime), ...split(d.primary, b.primaryUnits, d.secondary, b.secondaryUnits) }))
+    .filter(p => !isNaN(p.t) && (p.stage != null || p.flow != null)).sort((a, b) => a.t - b.t);
+  const observed = conv(sf.observed);
+  if (!observed.length) throw new Error("This gauge is not reporting right now.");
+  const cats = meta?.flood?.categories || {};
+  const flood = ["action", "minor", "moderate", "major"].filter(k => cats[k]?.stage > 0)
+    .map(k => ({ key: k, name: k[0].toUpperCase() + k.slice(1), value: cats[k].stage }));
+  return { observed, forecast: conv(sf.forecast), flood };
+}
+
+// ---------- State ----------
+const S = {
+  tab: localStorage.getItem("tab") || "OR",
+  q: "",
+  favs: new Set(JSON.parse(localStorage.getItem("favs") || "[]")),
+  snaps: JSON.parse(localStorage.getItem("snaps") || "{}"),
+  failed: new Set(),
+  loading: false,
+  updated: +localStorage.getItem("updated") || 0,
+  detail: null, // { g, series, err, metric, range, sel }
+};
+const saveFavs = () => localStorage.setItem("favs", JSON.stringify([...S.favs]));
+function toggleFav(id) { S.favs.has(id) ? S.favs.delete(id) : S.favs.add(id); saveFavs(); }
+
+async function refresh() {
+  if (S.loading) return;
+  S.loading = true; if (!S.detail) renderListOnly();
+  const nw = GAUGES.filter(g => g.kind === "nwps"), us = GAUGES.filter(g => g.kind === "usgs");
+  const failed = new Set();
+  const usTask = usgsSnapshots(us.map(g => g.ref)).catch(() => ({}));
+  await Promise.all(nw.map(async g => {
+    try { S.snaps[g.id] = await nwpsSnapshot(g.ref); } catch { failed.add(g.id); }
+    if (!S.detail && S.tab !== "CLAM") renderListOnly();
+  }));
+  const um = await usTask;
+  us.forEach(g => um[g.ref] ? (S.snaps[g.id] = um[g.ref]) : failed.add(g.id));
+  S.failed = failed; S.loading = false; S.updated = Date.now();
+  localStorage.setItem("snaps", JSON.stringify(S.snaps));
+  localStorage.setItem("updated", S.updated);
+  if (!S.detail) renderListOnly();
+}
+
+// ---------- List view ----------
+function rowHTML(g) {
+  const s = S.snaps[g.id], fav = S.favs.has(g.id);
+  const color = s?.cat && CAT[s.cat] ? CAT[s.cat][1] : "rgba(84,219,224,.55)";
+  let right;
+  if (g.kind === "link") right = `<span class="open">Open ↗</span>`;
+  else if (s && (s.stage != null || s.flow != null)) {
+    const m = s.stage != null ? "stage" : "flow", tr = TREND[s.trend] || TREND.unknown;
+    const stale = !s.at || Date.now() - s.at > 6 * 3600e3;
+    right = `<div class="val"><div class="main"><span class="arrow" style="color:${tr[2]}">${tr[0]}</span>
+      <span class="num rounded" style="${stale ? "color:var(--muted)" : ""}">${fmt(m, s[m])}</span><span class="unit">${unit(m)}</span></div>
+      ${stale ? `<div class="stale">Not reporting</div>` : (m === "stage" && s.flow != null ? `<div class="sub rounded">${fmtFlow(s.flow)} cfs</div>` : "")}</div>`;
+  } else right = S.loading ? `<div class="spinner"></div>` : `<span class="place">${S.failed.has(g.id) ? "Offline" : "–"}</span>`;
+  const inner = `<div class="stripe" style="background:${color}"></div>
+    <div class="names"><div class="river">${esc(g.river)}${fav ? '<span class="star-inline">★</span>' : ""}</div><div class="place">${esc(g.place)}</div></div>
+    ${right}${g.kind === "link" ? "" : '<span class="chev">›</span>'}`;
+  return g.kind === "link"
+    ? `<a class="row" href="${g.ref}" target="_blank" rel="noopener" data-id="${g.id}">${inner}</a>`
+    : `<a class="row" href="#/river/${encodeURIComponent(g.id)}" data-id="${g.id}">${inner}</a>`;
+}
+function visibleGauges() {
+  let list = S.tab === "FAV" ? GAUGES.filter(g => S.favs.has(g.id)) : GAUGES.filter(g => g.state === S.tab);
+  const q = S.q.trim().toLowerCase();
+  if (q) list = list.filter(g => (g.river + " " + g.place).toLowerCase().includes(q));
+  return list;
+}
+function listBodyHTML() {
+  if (S.tab === "CLAM") return clamHTML();
+  const list = visibleGauges();
+  if (!list.length) {
+    const searching = !!S.q.trim();
+    return `<div class="empty fade"><div class="big">${searching ? "⌕" : "☆"}</div><h3>${searching ? "No matching rivers" : "No favorites yet"}</h3>
+      ${!searching ? "<div>Open a river and tap the star to pin it here.</div>" : ""}</div>`;
+  }
+  return list.map(rowHTML).join("");
+}
+function footerHTML() {
+  if (S.tab === "CLAM") return "";
+  return `${S.updated ? "Updated " + ago(S.updated) + " · " : ""}<button id="refresh">${S.loading ? "Refreshing…" : "Refresh"}</button><br>
+    Provisional data from NOAA and USGS.`;
+}
+function renderList() {
+  document.title = "River Levels";
+  app.innerHTML = `
+    <h1>River Levels</h1>
+    <label class="search" id="searchbar" style="${S.tab === "CLAM" ? "display:none" : ""}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input id="q" placeholder="Search rivers" value="${esc(S.q)}" autocomplete="off"></label>
+    <div class="seg" id="tabs">
+      ${[["OR", "Oregon"], ["WA", "Washington"], ["FAV", "Favorites"], ["CLAM", "Clams"]].map(([k, l]) => `<button data-k="${k}" class="${S.tab === k ? "on" : ""}">${l}</button>`).join("")}
+    </div>
+    <div class="list" id="list">${listBodyHTML()}</div>
+    <div class="footer" id="footer">${footerHTML()}</div>`;
+  const q = document.getElementById("q");
+  q.oninput = () => { S.q = q.value; renderListOnly(); };
+  document.getElementById("tabs").onclick = e => {
+    const k = e.target.dataset?.k; if (!k) return;
+    S.tab = k; localStorage.setItem("tab", k);
+    document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.k === k));
+    document.getElementById("searchbar").style.display = k === "CLAM" ? "none" : "";
+    renderListOnly(true);
+  };
+  bindFooter();
+  if (S.tab === "CLAM") bindClams();
+}
+function renderListOnly(animate) {
+  const el = document.getElementById("list"); if (!el) return;
+  el.innerHTML = listBodyHTML();
+  if (animate) { el.classList.remove("fade"); void el.offsetWidth; el.classList.add("fade"); }
+  if (S.tab === "CLAM") bindClams();
+  const f = document.getElementById("footer"); if (f) { f.innerHTML = footerHTML(); bindFooter(); }
+}
+function bindFooter() { const b = document.getElementById("refresh"); if (b) b.onclick = () => refresh(); }
+
+// ---------- Detail view ----------
+const RANGES = [[1, "24H"], [3, "3D"], [7, "7D"], [30, "30D"]];
+const has = (pts, m) => pts.some(p => p[m] != null);
+function latest(D, m) { return D.series ? D.series.observed.findLast(p => p[m] != null) : null; }
+function current(D, m) { const l = latest(D, m); if (l) return l[m]; const s = S.snaps[D.g.id]; return s ? s[m] : null; }
+function valueAgo(D, m, hrs) {
+  const l = latest(D, m); if (!l) return null;
+  const target = l.t - hrs * 3600e3; let best = null;
+  for (const p of D.series.observed) if (p[m] != null && (!best || Math.abs(p.t - target) < Math.abs(best.t - target))) best = p;
+  return best && Math.abs(best.t - target) < 3 * 3600e3 ? best[m] : null;
+}
+function chartData(D) {
+  const m = D.metric, start = Date.now() - D.range * 86400e3;
+  let obs = D.series.observed.filter(p => p.t >= start && p[m] != null).map(p => ({ t: p.t, v: p[m] }));
+  if (obs.length > 360) { const step = (obs.length - 1) / 359; obs = Array.from({ length: 360 }, (_, i) => obs[Math.round(i * step)]); }
+  let fc = D.series.forecast.filter(p => p[m] != null).map(p => ({ t: p.t, v: p[m] }));
+  if (fc.length && obs.length && fc[0].t > obs[obs.length - 1].t) fc = [obs[obs.length - 1], ...fc];
+  return { obs, fc };
+}
+
+function openDetail(id) {
+  const g = byId[id];
+  if (!g || g.kind === "link") { location.hash = ""; return; }
+  S.detail = { g, series: null, err: null, metric: "stage", range: 3, sel: null };
+  renderDetail();
+  loadDetail();
+}
+async function loadDetail() {
+  const D = S.detail; D.err = null;
+  try {
+    D.series = await loadSeries(D.g);
+    const all = [...D.series.observed, ...D.series.forecast];
+    if (!has(all, D.metric)) D.metric = has(all, "stage") ? "stage" : "flow";
+  } catch (e) { if (!D.series) D.err = e.message || "Could not load this gauge."; }
+  if (S.detail === D) renderDetail();
+}
+
+function renderDetail() {
+  const D = S.detail, g = D.g, s = S.snaps[g.id];
+  document.title = g.river + " · River Levels";
+  const fav = S.favs.has(g.id);
+  const metrics = D.series ? ["stage", "flow"].filter(m => has([...D.series.observed, ...D.series.forecast], m)) : [];
+  const m = D.metric;
+  const now = current(D, m), past3 = D.series ? valueAgo(D, m, 3) : null;
+  const trend = D.series ? (m === "stage" ? trendOf(past3, now, null, null, 0.05) : trendOf(null, null, past3, now)) : (s?.trend || "unknown");
+  const tr = TREND[trend];
+  const lat = latest(D, m)?.t || s?.at;
+  const cat = s?.cat && CAT[s.cat] ? CAT[s.cat] : null;
+  const ch = D.series ? (now != null && valueAgo(D, m, 24) != null ? now - valueAgo(D, m, 24) : null) : null;
+  const cd = D.series ? chartData(D) : { obs: [], fc: [] };
+  const peak = cd.fc.slice(1).reduce((a, p) => !a || p.v > a.v ? p : a, null);
+  const wk = D.series ? D.series.observed.filter(p => p.t >= Date.now() - 7 * 86400e3 && p[m] != null).reduce((a, p) => !a || p[m] > a[m] ? p : a, null) : null;
+  const sign = v => v == null ? "–" : Math.abs(v) < (m === "stage" ? 0.005 : 0.5) ? fmt(m, 0) : (v > 0 ? "+" : "−") + fmt(m, Math.abs(v));
+  const dfmt = (t, o) => new Date(t).toLocaleString([], o);
+  const stageNow = current(D, "stage");
+  const srcURL = g.kind === "nwps" ? "https://water.noaa.gov/gauges/" + g.ref.toLowerCase() : "https://waterdata.usgs.gov/monitoring-location/USGS-" + g.ref + "/";
+
+  let chartInner;
+  if (D.err) chartInner = `<div class="err">${esc(D.err)}<br><button id="retry">Try again</button></div>`;
+  else if (!D.series) chartInner = `<div class="spinner"></div>`;
+  else if (!cd.obs.length && !cd.fc.length) chartInner = `<div class="err">No readings in this time range</div>`;
+  else chartInner = "";
+
+  app.innerHTML = `
+    <div class="nav"><a href="#">‹ Rivers</a><span class="title">${esc(g.river)}</span>
+      <button class="fav" id="fav" aria-label="${fav ? "Remove from" : "Add to"} favorites">${fav ? "★" : "☆"}</button></div>
+    <div class="hdr fade">
+      <div class="placet">${esc(g.place[0].toUpperCase() + g.place.slice(1))}</div>
+      <div class="bigrow"><span class="bignum rounded" id="bignum">${fmt(m, now)}</span><span class="bigunit">${unit(m)}</span></div>
+      <div class="meta" id="meta">
+        ${cat ? `<span class="pill" style="color:${cat[1]};background:color-mix(in srgb, ${cat[1]} 16%, transparent)">${cat[0]}</span>` : ""}
+        <span style="color:${tr[2]}">${tr[0]} ${tr[1]}</span>
+        <span class="ago">${lat ? ago(lat) : ""}</span>
+      </div>
+    </div>
+    <div class="card">
+      ${metrics.length > 1 ? `<div class="seg small" id="metric">${metrics.map(x => `<button data-m="${x}" class="${x === m ? "on" : ""}">${x === "stage" ? "Stage (ft)" : "Flow (cfs)"}</button>`).join("")}</div>` : ""}
+      <div class="chartbox" id="chart">${chartInner}</div>
+      <div class="chartfoot">
+        <div class="legend"><span><i style="border-color:var(--accent)"></i>Observed</span>${cd.fc.length ? `<span><i style="border-color:var(--forecast);border-top-style:dashed"></i>Forecast</span>` : ""}</div>
+        <div class="seg small" id="range" style="margin:0">${RANGES.map(([d, l]) => `<button data-d="${d}" class="${d === D.range ? "on" : ""}">${l}</button>`).join("")}</div>
+      </div>
+    </div>
+    ${D.series ? `<div class="grid">
+      ${tile("Stage", "📏", fmtStage(stageNow), "ft")}
+      ${tile("Flow", "🌊", fmtFlow(current(D, "flow")), "cfs")}
+      ${tile("24h change", "⏱", sign(ch), unit(m))}
+      ${g.kind === "nwps" && peak ? tile("Forecast peak", "📈", fmt(m, peak.v), unit(m), dfmt(peak.t, { weekday: "short", hour: "numeric" }), "var(--forecast)")
+        : tile("7-day high", "⤒", fmt(m, wk?.[m]), unit(m), wk ? dfmt(wk.t, { month: "short", day: "numeric" }) : "")}
+    </div>` : ""}
+    ${D.series?.flood.length ? `<div class="card flood"><h3>Flood stages</h3>${D.series.flood.map(f => {
+      const gap = stageNow != null ? f.value - stageNow : null;
+      return `<div class="frow"><span class="dot" style="background:${CATHEX[f.key]}"></span>${f.name}
+        <span class="gap">${gap == null ? "" : gap > 0 ? fmtStage(gap) + " ft below" : "Reached"}</span><span class="fv rounded">${fmtStage(f.value)} ft</span></div>`;
+    }).join("")}</div>` : ""}
+    <a class="card src" href="${srcURL}" target="_blank" rel="noopener">
+      <div><div class="n">${g.kind === "nwps" ? "NOAA National Water Prediction Service" : "USGS Water Data"}</div><div class="s">Provisional data, subject to revision</div></div>
+      <span class="go">↗</span></a>`;
+
+  document.getElementById("fav").onclick = e => { toggleFav(g.id); e.currentTarget.textContent = S.favs.has(g.id) ? "★" : "☆"; e.currentTarget.classList.add("pop"); setTimeout(() => e.currentTarget?.classList.remove("pop"), 200); };
+  const mt = document.getElementById("metric"); if (mt) mt.onclick = e => { if (e.target.dataset.m) { D.metric = e.target.dataset.m; renderDetail(); } };
+  document.getElementById("range").onclick = e => { if (e.target.dataset.d) { D.range = +e.target.dataset.d; renderDetail(); } };
+  const rt = document.getElementById("retry"); if (rt) rt.onclick = () => { D.err = null; renderDetail(); loadDetail(); };
+  if (!chartInner) drawChart(D, cd);
+  window.scrollTo(0, 0);
+}
+function tile(t, icon, v, u, c = "", color = "var(--accent)") {
+  return `<div class="tile"><div class="t" style="color:${color}">${icon} ${t}</div><div class="v"><b class="rounded">${v}</b><span>${u}</span></div><div class="c">${esc(c)}</div></div>`;
+}
+
+// ---------- Chart (hand-rolled SVG, like the NWRFC hydro plots) ----------
+function drawChart(D, { obs, fc }) {
+  const box = document.getElementById("chart");
+  const W = box.clientWidth, H = box.clientHeight, padL = 4, padR = 44, padT = 18, padB = 24;
+  const m = D.metric, vals = [...obs, ...fc].map(p => p.v);
+  let lo = Math.min(...vals), hi = Math.max(...vals);
+  const reach = hi + Math.max(hi - lo, hi * 0.25);
+  const floods = m === "stage" ? D.series.flood.filter(f => f.value <= reach) : [];
+  floods.forEach(f => { hi = Math.max(hi, f.value); lo = Math.min(lo, f.value); });
+  const pad = Math.max((hi - lo) * 0.15, Math.max(Math.abs(hi) * 0.02, 0.1));
+  lo -= pad; hi += pad; if (m === "flow") lo = Math.max(0, lo);
+  const all = [...obs, ...fc], t0 = all[0].t, t1 = all[all.length - 1].t || t0 + 1;
+  const x = t => padL + (t - t0) / Math.max(1, t1 - t0) * (W - padL - padR);
+  const y = v => padT + (1 - (v - lo) / (hi - lo)) * (H - padT - padB);
+  const line = pts => pts.map((p, i) => (i ? "L" : "M") + x(p.t).toFixed(1) + "," + y(p.v).toFixed(1)).join("");
+
+  let svg = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><defs><linearGradient id="ag" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#54dbe0" stop-opacity=".35"/><stop offset="1" stop-color="#54dbe0" stop-opacity="0"/></linearGradient></defs>`;
+  // y grid
+  for (let i = 0; i <= 3; i++) {
+    const v = lo + (hi - lo) * (i / 3), yy = y(v);
+    svg += `<line x1="${padL}" x2="${W - padR}" y1="${yy}" y2="${yy}" stroke="rgba(255,255,255,.06)"/>
+      <text x="${W - padR + 6}" y="${yy + 4}" fill="rgba(235,245,250,.55)" font-size="11">${m === "stage" ? v.toFixed(1) : Math.round(v).toLocaleString()}</text>`;
+  }
+  // x labels
+  const day = D.range === 1;
+  for (let i = 0; i <= 4; i++) {
+    const t = t0 + (t1 - t0) * (i / 4), xx = x(t);
+    const lab = new Date(t).toLocaleString([], day ? { hour: "numeric" } : { month: "short", day: "numeric" });
+    svg += `<line x1="${xx}" x2="${xx}" y1="${padT}" y2="${H - padB}" stroke="rgba(255,255,255,.05)"/>
+      <text x="${xx}" y="${H - 6}" fill="rgba(235,245,250,.55)" font-size="11" text-anchor="${i === 0 ? "start" : i === 4 ? "end" : "middle"}">${lab}</text>`;
+  }
+  floods.forEach(f => {
+    const yy = y(f.value), c = CATHEX[f.key];
+    svg += `<line x1="${padL}" x2="${W - padR}" y1="${yy}" y2="${yy}" stroke="${c}" stroke-opacity=".85" stroke-dasharray="3 4"/>
+      <text x="${padL + 2}" y="${yy - 4}" fill="${c}" font-size="10" font-weight="600">${f.name} ${fmtStage(f.value)}</text>`;
+  });
+  if (obs.length) {
+    svg += `<path d="${line(obs)}L${x(obs[obs.length - 1].t)},${y(lo)}L${x(obs[0].t)},${y(lo)}Z" fill="url(#ag)"/>
+      <path d="${line(obs)}" fill="none" stroke="#54dbe0" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>`;
+  }
+  if (fc.length) {
+    const nx = x(Date.now());
+    svg += `<line x1="${nx}" x2="${nx}" y1="${padT}" y2="${H - padB}" stroke="rgba(255,255,255,.22)"/>
+      <path d="${line(fc)}" fill="none" stroke="#ffa852" stroke-width="2" stroke-dasharray="5 5" stroke-linecap="round"/>`;
+  }
+  svg += `<g id="sel" style="display:none"><line id="selL" y1="${padT}" y2="${H - padB}" stroke="rgba(255,255,255,.45)"/>
+    <circle id="selC" r="5" fill="#fff"/></g></svg>`;
+  box.innerHTML = svg;
+
+  // scrubbing: hover or drag to read any point
+  const selG = box.querySelector("#sel"), selL = box.querySelector("#selL"), selC = box.querySelector("#selC");
+  const big = document.getElementById("bignum"), meta = document.getElementById("meta"), metaHTML = meta.innerHTML;
+  const show = clientX => {
+    const r = box.getBoundingClientRect(), px = (clientX - r.left) * (W / r.width);
+    const t = t0 + (px - padL) / (W - padL - padR) * (t1 - t0);
+    let best = all[0]; for (const p of all) if (Math.abs(p.t - t) < Math.abs(best.t - t)) best = p;
+    selG.style.display = ""; selL.setAttribute("x1", x(best.t)); selL.setAttribute("x2", x(best.t));
+    selC.setAttribute("cx", x(best.t)); selC.setAttribute("cy", y(best.v));
+    big.textContent = fmt(m, best.v);
+    const isF = best.t > Date.now();
+    meta.innerHTML = `<span style="color:${isF ? "var(--forecast)" : "var(--accent)"}">${new Date(best.t).toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}${isF ? " · Forecast" : ""}</span>`;
+  };
+  const hide = () => { selG.style.display = "none"; big.textContent = fmt(m, current(D, m)); meta.innerHTML = metaHTML; };
+  box.onpointermove = e => show(e.clientX);
+  box.onpointerdown = e => show(e.clientX);
+  box.onpointerleave = hide;
+  box.onpointerup = e => { if (e.pointerType !== "mouse") hide(); };
+}
+
+
+// ---------- Razor clam tides (Seaside, Oregon) ----------
+// NOAA CO-OPS predictions for Columbia River entrance (N. Jetty), station 9440574. This is the station
+// seasideor.com/tide-tables uses (its values match exactly). Local time, feet above MLLW.
+const TIDE_STATION = "9440574";
+const SEASIDE = { lat: 45.9932, lon: -123.9226 };
+const ODA_URL = "https://www.oregon.gov/oda/food-safety/shellfish/pages/shellfish-closures.aspx";
+const ODFW_URL = "https://myodfw.com/articles/how-razor-clam";
+const C = { tides: null, err: null, loading: false, daylight: localStorage.getItem("clamDaylight") === "1", sel: null };
+
+// All clam times are shown in Seaside's time zone, whatever the viewer's device is set to.
+const TZ = "America/Los_Angeles";
+const tzParts = d => Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: TZ, year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric", hourCycle: "h23" })
+  .formatToParts(d).filter(p => p.type !== "literal").map(p => [p.type, +p.value]));
+const tzOffset = d => { const p = tzParts(d); return Date.UTC(p.year, p.month - 1, p.day, p.hour % 24, p.minute) - Math.floor(d.getTime() / 60000) * 60000; };
+const tzMidnight = d => { const p = tzParts(d), guess = Date.UTC(p.year, p.month - 1, p.day); return guess - tzOffset(new Date(guess + 12 * 3600e3)); };
+const ymdUTC = d => d.getUTCFullYear() + String(d.getUTCMonth() + 1).padStart(2, "0") + String(d.getUTCDate()).padStart(2, "0");
+const dayKey = d => { const p = tzParts(d); return p.year + "-" + p.month + "-" + p.day; };
+const parseGMT = t => new Date(t.replace(" ", "T") + ":00Z");
+const tfmt = d => d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit", timeZone: TZ });
+const dfmt = (d, o) => d.toLocaleDateString([], { ...o, timeZone: TZ });
+const ft = v => v.toFixed(2).replace("-", "−");
+
+// Sunrise and sunset at Seaside (standard solar equations, accurate to a minute or two).
+function sunTimes(date) {
+  const rad = Math.PI / 180, { lat, lon } = SEASIDE;
+  const p = tzParts(date);
+  const jd = Date.UTC(p.year, p.month - 1, p.day, 0) / 86400000 + 2440587.5;
+  const n = Math.ceil(jd - 2451545 + 0.0008), jstar = n - lon / 360;
+  const M = (357.5291 + 0.98560028 * jstar) % 360;
+  const Cc = 1.9148 * Math.sin(M * rad) + 0.02 * Math.sin(2 * M * rad) + 0.0003 * Math.sin(3 * M * rad);
+  const L = (M + Cc + 180 + 102.9372) % 360;
+  const jt = 2451545 + jstar + 0.0053 * Math.sin(M * rad) - 0.0069 * Math.sin(2 * L * rad);
+  const dec = Math.asin(Math.sin(L * rad) * Math.sin(23.4397 * rad));
+  const w = Math.acos((Math.sin(-0.833 * rad) - Math.sin(lat * rad) * Math.sin(dec)) / (Math.cos(lat * rad) * Math.cos(dec))) / rad;
+  const toDate = j => new Date((j - 2440587.5) * 86400000);
+  return { rise: toDate(jt - w / 360), sunset: toDate(jt + w / 360) };
+}
+function rating(v) {
+  if (v <= -1) return ["Excellent", "var(--normal)"];
+  if (v <= -0.5) return ["Good", "var(--accent)"];
+  return ["Fair", "var(--action)"];
+}
+// Clatsop beaches close July 15 through September 30 every year (ODFW).
+function conservationClosed(d) { const { month: m, day } = tzParts(d); return (m === 7 && day >= 15) || m === 8 || m === 9; }
+
+async function loadTides() {
+  const today = new Date(tzMidnight(new Date()));
+  const cached = JSON.parse(localStorage.getItem("tides.v2") || "null");
+  if (cached && cached.day === dayKey(today)) { C.tides = cached.data.map(x => ({ ...x, d: new Date(x.d) })); return; }
+  C.loading = true; C.err = null;
+  const end = new Date(today.getTime() + 60 * 86400e3);
+  const url = "https://api.tidesandcurrents.noaa.gov/api/prod/datagetter?product=predictions&application=river_levels_web"
+    + "&datum=MLLW&time_zone=gmt&units=english&interval=hilo&format=json&station=" + TIDE_STATION
+    + "&begin_date=" + ymdUTC(new Date(today.getTime() - 86400e3)) + "&end_date=" + ymdUTC(end);
+  try {
+    const j = await getJSON(url);
+    if (!j.predictions) throw new Error((j.error && j.error.message) || "No tide predictions returned.");
+    C.tides = j.predictions.map(p => ({ d: parseGMT(p.t), v: parseFloat(p.v), type: p.type }));
+    localStorage.setItem("tides.v2", JSON.stringify({ day: dayKey(today), data: C.tides }));
+  } catch (e) { C.err = e.message || "Could not load tides."; }
+  C.loading = false;
+}
+
+function minusTides() {
+  const now = Date.now();
+  return (C.tides || []).filter(t => t.type === "L" && t.v <= 0 && t.d.getTime() > now - 2 * 3600e3).map(t => {
+    const sun = sunTimes(t.d);
+    const start = new Date(t.d.getTime() - 2 * 3600e3), end = new Date(t.d.getTime() + 3600e3);
+    const dark = t.d < sun.rise || t.d > sun.sunset;
+    return { ...t, sun, start, end, dark, closed: conservationClosed(t.d) };
+  });
+}
+
+function clamHTML() {
+  if (!C.tides && !C.err) {
+    if (!C.loading) loadTides().then(() => { if (S.tab === "CLAM" && !S.detail) renderListOnly(); });
+    return `<div class="empty"><div class="spinner" style="margin:auto"></div></div>`;
+  }
+  if (C.err) return `<div class="card err">${esc(C.err)}<br><button id="tideRetry">Try again</button></div>`;
+  const all = minusTides(), list = C.daylight ? all.filter(t => !t.dark) : all;
+  const open = list.filter(t => !t.closed);
+  const next = open[0] || list[0];
+  const best = open.reduce((a, t) => !a || t.v < a.v ? t : a, null);
+  if (!C.sel || !list.some(t => dayKey(t.d) === C.sel)) C.sel = next ? dayKey(next.d) : null;
+  const sel = list.find(t => dayKey(t.d) === C.sel);
+  const dl = d => dfmt(d, { weekday: "short", month: "short", day: "numeric" });
+  const none = `No ${C.daylight ? "daylight " : ""}minus tides in the next 60 days.`;
+
+  const rows = list.map(t => {
+    const r = t.closed ? ["Closed season", "var(--moderate)"] : rating(t.v);
+    return `<div class="tide ${dayKey(t.d) === C.sel ? "on" : ""}" data-day="${dayKey(t.d)}">
+      <div class="dt"><div class="wd">${dfmt(t.d, { weekday: "short" })}</div><div class="dn rounded">${tzParts(t.d).day}</div><div class="mo">${dfmt(t.d, { month: "short" })}</div></div>
+      <div class="mid"><div class="tm">${tfmt(t.d)} <span title="${t.dark ? "After dark" : "Daylight"}">${t.dark ? "🌙" : "☀️"}</span></div>
+        <div class="win">Dig ${tfmt(t.start)} to ${tfmt(t.end)}${t.dark ? " · bring a lantern" : ""}</div></div>
+      <div class="ht"><b class="rounded">${ft(t.v)}</b> <span>ft</span><br>
+        <span class="tag" style="color:${r[1]};background:color-mix(in srgb, ${r[1]} 16%, transparent)">${r[0]}</span></div></div>`;
+  }).join("");
+
+  return `<div class="fade">
+    <div class="card hero">
+      <div class="eyebrow">Razor clam tides</div>
+      <h2>Seaside, Oregon</h2>
+      <div class="sub">Clatsop beaches · NOAA predictions, Columbia River entrance (N. Jetty)</div>
+      ${next ? `<div class="next"><div><div class="sub" style="margin-bottom:6px">Next minus tide</div>
+        <div class="h rounded">${ft(next.v)}<small>ft</small></div></div>
+        <div class="w"><b>${dl(next.d)} · ${tfmt(next.d)}</b><br>Dig ${tfmt(next.start)} to ${tfmt(next.end)}<br>
+        ${best && best !== next ? `Lowest in 60 days: ${ft(best.v)} ft on ${dfmt(best.d, { month: "short", day: "numeric" })}` : ""}</div></div>`
+        : `<div class="sub" style="margin-top:12px">${none}</div>`}
+    </div>
+    ${conservationClosed(new Date()) ? `<div class="banner stop"><span class="ic">⛔</span><div><b>Clatsop beaches are closed July 15 to September 30</b> every year for razor clam conservation.</div></div>` : ""}
+    <div class="banner warn"><span class="ic">⚠️</span><div><b>Check toxin closures before you dig.</b> Domoic acid closures change often, and these tide times do not reflect them.
+      <a href="${ODA_URL}" target="_blank" rel="noopener">ODA closures</a> · Hotline <a href="tel:18004482474">1-800-448-2474</a></div></div>
+    <div class="seg small" id="clamFilter">
+      <button data-f="0" class="${C.daylight ? "" : "on"}">All minus tides</button><button data-f="1" class="${C.daylight ? "on" : ""}">Daylight only</button>
+    </div>
+    ${sel ? `<div class="card daycard"><h3>${dfmt(sel.d, { weekday: "long", month: "long", day: "numeric" })}</h3>
+      <div class="dsub">Low ${ft(sel.v)} ft at ${tfmt(sel.d)} · Sunrise ${tfmt(sel.sun.rise)} · Sunset ${tfmt(sel.sun.sunset)}</div>
+      <div class="tidebox" id="tidebox"></div></div>` : ""}
+    <div class="list">${rows || `<div class="empty">${none}</div>`}</div>
+    <div class="regs">Minus tides are best. ODFW suggests arriving 2 hours before low tide, and calm surf helps.<br>
+      Limit is the first 15 clams dug. A shellfish license is required for ages 12 and up.
+      <a href="${ODFW_URL}" target="_blank" rel="noopener">ODFW razor clam guide</a><br>
+      Same NOAA station as the <a href="https://www.seasideor.com/tide-tables/" target="_blank" rel="noopener">Seaside tide tables</a>.</div>
+  </div>`;
+}
+
+function bindClams() {
+  const f = document.getElementById("clamFilter");
+  if (f) f.onclick = e => {
+    const v = e.target.dataset && e.target.dataset.f; if (v == null) return;
+    C.daylight = v === "1"; localStorage.setItem("clamDaylight", v); C.sel = null; renderListOnly();
+  };
+  document.querySelectorAll(".tide").forEach(el => el.onclick = () => { C.sel = el.dataset.day; renderListOnly(); });
+  const r = document.getElementById("tideRetry"); if (r) r.onclick = () => { C.err = null; renderListOnly(); };
+  const box = document.getElementById("tidebox");
+  const sel = minusTides().find(t => dayKey(t.d) === C.sel);
+  if (box && sel) drawTide(box, sel);
+}
+
+// Tide curve for one day: cosine interpolation between NOAA high and low predictions.
+function drawTide(box, low) {
+  const W = box.clientWidth, H = box.clientHeight, padL = 4, padR = 36, padT = 14, padB = 22;
+  const t0 = tzMidnight(low.d), t1 = t0 + 86400e3;
+  const ev = C.tides.filter(e => e.d.getTime() >= t0 - 14 * 3600e3 && e.d.getTime() <= t1 + 14 * 3600e3);
+  const pts = [];
+  for (let t = t0; t <= t1; t += 10 * 60e3) {
+    const i = ev.findIndex(e => e.d.getTime() > t); if (i <= 0) continue;
+    const a = ev[i - 1], b = ev[i], f = (t - a.d.getTime()) / (b.d.getTime() - a.d.getTime());
+    pts.push({ t, v: a.v + (b.v - a.v) * (1 - Math.cos(Math.PI * f)) / 2 });
+  }
+  if (pts.length < 2) { box.innerHTML = ""; return; }
+  const top = Math.max(...pts.map(p => p.v));
+  let lo = Math.min(...pts.map(p => p.v), 0), hi = top;
+  const pad = (hi - lo) * 0.12; lo -= pad; hi += pad;
+  const x = t => padL + (t - t0) / (t1 - t0) * (W - padL - padR);
+  const y = v => padT + (1 - (v - lo) / (hi - lo)) * (H - padT - padB);
+  const path = pts.map((p, i) => (i ? "L" : "M") + x(p.t).toFixed(1) + "," + y(p.v).toFixed(1)).join("");
+  const rise = low.sun.rise.getTime(), sunset = low.sun.sunset.getTime();
+  const ws = x(low.start.getTime()), we = x(low.end.getTime()), plotH = H - padT - padB;
+  let svg = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><defs><linearGradient id="tg" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#54dbe0" stop-opacity=".32"/><stop offset="1" stop-color="#54dbe0" stop-opacity="0"/></linearGradient></defs>
+    <rect x="${x(t0)}" y="${padT}" width="${Math.max(0, x(rise) - x(t0))}" height="${plotH}" fill="rgba(0,0,20,.35)"/>
+    <rect x="${x(sunset)}" y="${padT}" width="${Math.max(0, x(t1) - x(sunset))}" height="${plotH}" fill="rgba(0,0,20,.35)"/>
+    <rect x="${ws}" y="${padT}" width="${Math.max(0, we - ws)}" height="${plotH}" fill="rgba(77,217,140,.14)"/>
+    <text x="${(ws + we) / 2}" y="${padT + 12}" fill="#4dd98c" font-size="10" font-weight="600" text-anchor="middle">Dig window</text>
+    <line x1="${padL}" x2="${W - padR}" y1="${y(0)}" y2="${y(0)}" stroke="rgba(255,255,255,.25)" stroke-dasharray="3 4"/>
+    <text x="${W - padR + 6}" y="${y(0) + 4}" fill="rgba(235,245,250,.55)" font-size="11">0 ft</text>
+    <text x="${W - padR + 6}" y="${y(top) + 4}" fill="rgba(235,245,250,.55)" font-size="11">${top.toFixed(0)} ft</text>
+    <path d="${path}L${x(t1)},${y(lo)}L${x(t0)},${y(lo)}Z" fill="url(#tg)"/>
+    <path d="${path}" fill="none" stroke="#54dbe0" stroke-width="2.5" stroke-linejoin="round"/>
+    <circle cx="${x(low.d.getTime())}" cy="${y(low.v)}" r="5" fill="#fff"/>
+    <text x="${x(low.d.getTime())}" y="${Math.min(H - padB - 2, y(low.v) + 18)}" fill="#fff" font-size="11" font-weight="600" text-anchor="middle">${ft(low.v)} ft</text>`;
+  [0, 6, 12, 18, 24].forEach((h, i) => {
+    const labels = ["12a", "6a", "12p", "6p", "12a"];
+    svg += `<text x="${x(t0 + h * 3600e3)}" y="${H - 6}" fill="rgba(235,245,250,.55)" font-size="11" text-anchor="${i === 0 ? "start" : i === 4 ? "end" : "middle"}">${labels[i]}</text>`;
+  });
+  box.innerHTML = svg + "</svg>";
+}
+
+// ---------- Router ----------
+function render() { S.detail ? renderDetail() : renderList(); }
+function route() {
+  const m = location.hash.match(/^#\/river\/(.+)$/);
+  if (m) openDetail(decodeURIComponent(m[1]));
+  else { S.detail = null; renderList(); }
+}
+window.addEventListener("hashchange", route);
+let rz; window.addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => S.detail?.series && renderDetail(), 150); });
+document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - S.updated > 5 * 60e3) refresh(); });
+route();
+if (Date.now() - S.updated > 5 * 60e3 || !Object.keys(S.snaps).length) refresh();
+</script>
+</body>
+</html>
